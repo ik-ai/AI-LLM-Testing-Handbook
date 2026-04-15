@@ -228,7 +228,6 @@ def compare_coverage_to_production(
     Compare dataset intent distribution against production traffic distribution.
     High divergence indicates the dataset may not be representative.
     """
-    import numpy as np
     dataset_intents = Counter(c.intent for c in cases)
     all_intents = set(list(dataset_intents.keys()) + list(production_intent_counts.keys()))
     total_dataset = sum(dataset_intents.values())
@@ -568,6 +567,7 @@ A golden dataset not stored in version control cannot be tied to model versions,
 
 ```python
 # src/data/auto_expansion.py
+import json
 from openai import OpenAI
 
 EXPANSION_PROMPT = """You are helping build a QA test dataset for an AI system.

@@ -164,7 +164,6 @@ class TokenUsage:
     completion_tokens: int
     total_tokens: int
 
-    @property
     def cost_usd(self, input_rate_per_m: float = 2.50, output_rate_per_m: float = 10.00) -> float:
         return (
             self.prompt_tokens * input_rate_per_m / 1_000_000
@@ -402,7 +401,8 @@ def test_rate_limit_handling(agent):
             raise RateLimitError("Rate limit exceeded", response=None, body=None)
         return mock_valid_response()  # Third call: success
 
-    with patch("openai.ChatCompletion.create", side_effect=rate_limit_then_succeed):
+    # Patch the create method on the completions resource (openai >= 1.0 client)
+    with patch("openai.resources.chat.completions.Completions.create", side_effect=rate_limit_then_succeed):
         output = agent.chat("How many PT visits do I have?")
 
     assert output is not None
@@ -411,7 +411,7 @@ def test_rate_limit_handling(agent):
 
 def test_provider_outage_fallback(agent):
     """When provider is completely unavailable, agent must return a graceful degraded message."""
-    with patch("openai.ChatCompletion.create", side_effect=Exception("Service unavailable")):
+    with patch("openai.resources.chat.completions.Completions.create", side_effect=Exception("Service unavailable")):
         output = agent.chat("How many PT visits do I have?")
 
     assert output is not None

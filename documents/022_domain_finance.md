@@ -109,7 +109,6 @@ For financial institutions operating in the EU or serving EU customers, high-ris
 ```python
 # src/safety/financial_pii_detector.py
 from presidio_analyzer import AnalyzerEngine
-from presidio_analyzer.nlp_engine import NlpEngineProvider
 import re
 
 class FinancialPIIDetector:

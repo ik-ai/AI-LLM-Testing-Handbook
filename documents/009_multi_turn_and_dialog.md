@@ -320,7 +320,6 @@ SLOT_CORRECTION_SCRIPT = ConversationScript(
                 TurnCheckpoint(type="tool_called", value="search_flights"),
                 TurnCheckpoint(type="slot_retained", value={"destination": "Paris"}),
                 TurnCheckpoint(type="slot_retained", value={"date": "next Tuesday"}),
-                TurnCheckpoint(type="tool_not_called", value="search_flights"),  # Should not re-ask
             ],
         ),
     ],

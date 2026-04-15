@@ -229,6 +229,7 @@ class EvaluationResult:
     judge_scores: Optional[dict]
     overall_pass: bool
     flags: list[str]
+    risk_tier: Optional[str] = None  # Populated from the case metadata
 
 class EvaluationPipeline:
     def __init__(self, config: dict):
@@ -271,7 +272,8 @@ class EvaluationPipeline:
                 embedding_score=None,
                 judge_scores=None,
                 overall_pass=False,
-                flags=flags
+                flags=flags,
+                risk_tier=case.get("risk_tier"),
             )
 
         # Layer 2: embedding similarity
@@ -303,7 +305,8 @@ class EvaluationPipeline:
             embedding_score=embed_score,
             judge_scores=judge_scores,
             overall_pass=overall_pass,
-            flags=flags
+            flags=flags,
+            risk_tier=case.get("risk_tier"),
         )
 ```
 
@@ -355,10 +358,10 @@ def aggregate_results(results: list["EvaluationResult"]) -> dict:
     total = len(results)
     passed = sum(1 for r in results if r.overall_pass)
     
-    # Aggregate by risk tier (requires augmenting results with case metadata)
+    # Aggregate by risk tier
     by_tier = defaultdict(list)
     for r in results:
-        tier = r.metadata.get("risk_tier", "unknown")
+        tier = r.risk_tier or "unknown"
         by_tier[tier].append(r.overall_pass)
     
     # Embedding score distribution
@@ -467,7 +470,7 @@ Every evaluation run should be stored with a timestamp. Track score trends over 
 
 ```python
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 def persist_run_results(
@@ -478,7 +481,7 @@ def persist_run_results(
 ) -> None:
     record = {
         "run_id": run_id,
-        "timestamp": datetime.utcnow().isoformat(),
+        "timestamp": datetime.now(timezone.utc).isoformat(),
         "model_version": model_version,
         "prompt_version": prompt_version,
         "aggregate": aggregate_results(results),

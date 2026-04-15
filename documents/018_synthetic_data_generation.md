@@ -444,86 +444,110 @@ def import_reviewed_cases(
 
 ### Multi-Turn Synthetic Golden Generation with DeepEval
 
-DeepEval v3.9.5 (2025) introduced dedicated multi-turn synthetic golden dataset generation — an important advance for conversational AI testing where context accumulates across turns.
+DeepEval v3.7+ (November 2025) introduced a dedicated conversational golden synthesizer and `ConversationSimulator` — an important advance for testing agents where context accumulates across turns.
+
+The two-step pattern:
+1. **Synthesizer** generates `ConversationalGolden` scenario specs from your docs (each golden describes *what* a conversation should achieve, not the turns themselves)
+2. **ConversationSimulator** runs each scenario against your actual chatbot, recording the full multi-turn exchange as a `ConversationalTestCase`
 
 ```python
 # src/data/generators/multiturn_golden.py
-# Requires: pip install deepeval>=3.9.5
-from deepeval.dataset import EvaluationDataset
+# Requires: pip install deepeval>=3.7
+from deepeval.dataset import EvaluationDataset, ConversationalGolden
 from deepeval.synthesizer import Synthesizer
 from deepeval.synthesizer.config import (
     EvolutionConfig,
     FiltrationConfig,
-    StyleConfig,
     StylingConfig,
+    ConversationalStylingConfig,
 )
-from deepeval.conversation_simulator import ConversationSimulator
+from deepeval.synthesizer.types import Evolution
+from deepeval.simulator import ConversationSimulator
+from deepeval.test_case import Turn
 
-def generate_multiturn_goldens(
+def generate_conversational_goldens(
     domain_context: str,
     num_conversations: int = 20,
-    max_turns_per_conversation: int = 6,
-    output_path: str = "data/goldens/multiturn.json",
-) -> EvaluationDataset:
+) -> list[ConversationalGolden]:
     """
-    Generate multi-turn golden conversations for agentic/conversational AI evaluation.
-    Each golden is a full conversation thread, not a single QA pair.
+    Step 1: Generate ConversationalGolden scenario specs from docs.
+    Each golden describes a scenario and expected outcome — not the actual turns.
     """
-    synthesizer = Synthesizer(model="gpt-4o")
-
-    # StylingConfig controls persona, tone, difficulty distribution
+    # StylingConfig: tone/format of generated scenarios
     styling = StylingConfig(
         scenario=f"User interacting with {domain_context}",
         task="Multi-step customer support conversation",
         input_format="Chat message (1–3 sentences)",
         expected_output_format="Helpful, accurate, grounded response",
-        styles=[
-            StyleConfig(style="Conversational", weight=0.5),
-            StyleConfig(style="Terse or impatient user", weight=0.2),
-            StyleConfig(style="High-complexity follow-up", weight=0.3),
-        ],
     )
 
-    # EvolutionConfig: how aggressively to make follow-up turns harder
+    # ConversationalStylingConfig: context for multi-turn scenario generation
+    conversational_styling = ConversationalStylingConfig(
+        scenario_context=f"Users seeking help with {domain_context}",
+        conversational_task="Multi-step support interaction with follow-up questions",
+        participant_roles="helpful AI assistant and a user with varying levels of patience",
+        expected_outcome_format="Complete resolution or clear next steps",
+    )
+
+    # EvolutionConfig: keys must be Evolution enum members (not plain strings)
     evolution = EvolutionConfig(
         num_evolutions=2,
         evolutions={
-            "In-Breadth": 0.4,   # Add new topics mid-conversation
-            "Reasoning": 0.3,    # Require multi-hop reasoning
-            "Concretizing": 0.3, # Make vague turns more specific
+            Evolution.IN_BREADTH: 0.4,    # Add new topics mid-conversation
+            Evolution.REASONING: 0.3,     # Require multi-hop reasoning
+            Evolution.CONCRETIZING: 0.3,  # Make vague turns more specific
         },
     )
 
-    dataset = synthesizer.generate_goldens_from_docs(
-        document_paths=["docs/product_guide.pdf", "docs/faq.md"],
-        max_goldens_per_document=num_conversations,
+    synthesizer = Synthesizer(
+        model="gpt-4o",
         evolution_config=evolution,
         styling_config=styling,
+        conversational_styling_config=conversational_styling,
+        filtration_config=FiltrationConfig(synthetic_input_quality_threshold=0.6),
+    )
+
+    # Returns a list of ConversationalGolden objects
+    return synthesizer.generate_conversational_goldens_from_docs(
+        document_paths=["docs/product_guide.pdf", "docs/faq.md"],
+        max_goldens_per_document=num_conversations,
         include_expected_output=True,
     )
 
-    # Use ConversationSimulator to turn single-turn goldens into multi-turn threads
+
+def simulate_conversations(
+    conversational_goldens: list[ConversationalGolden],
+    chatbot_callback,
+    max_turns: int = 6,
+) -> list:
+    """
+    Step 2: Run each ConversationalGolden against your chatbot.
+    chatbot_callback(input, turns, thread_id) -> Turn(role="assistant", content=...)
+    Returns a list of ConversationalTestCase objects ready for deepeval metrics.
+    """
     simulator = ConversationSimulator(
-        model="gpt-4o",
-        max_turns=max_turns_per_conversation,
-        filtration_config=FiltrationConfig(threshold=0.6),
+        model_callback=chatbot_callback,
+        simulator_model="gpt-4o",
     )
-    multiturn_dataset = simulator.simulate(dataset)
-    multiturn_dataset.save_as(file_type="json", directory=output_path)
+    return simulator.simulate(
+        conversational_goldens=conversational_goldens,
+        max_user_simulations=max_turns,
+    )
 
-    return multiturn_dataset
 
-def verify_multiturn_coverage(dataset: EvaluationDataset, required_turns: int = 3) -> None:
-    """Assert that generated conversations have enough context depth."""
-    short = [c for c in dataset.conversational_goldens if len(c.turns) < required_turns]
+def verify_multiturn_coverage(test_cases: list, required_turns: int = 3) -> None:
+    """Assert that simulated conversations have enough context depth."""
+    short = [tc for tc in test_cases if len(tc.turns) < required_turns]
     if short:
         raise AssertionError(
-            f"{len(short)} generated conversations have fewer than {required_turns} turns. "
-            "Increase max_turns or lower FiltrationConfig threshold."
+            f"{len(short)} simulated conversations have fewer than {required_turns} turns. "
+            "Increase max_user_simulations or lower FiltrationConfig threshold."
         )
 ```
 
-**When to use:** DeepEval multi-turn goldens are most valuable when testing agents where context accumulates across turns — memory recall, topic pivots, and mid-conversation error recovery. For single-turn RAG evaluation, the standard `synthesizer.generate_goldens_from_docs()` without ConversationSimulator is sufficient.
+**When to use:** DeepEval multi-turn goldens are most valuable when testing agents where context accumulates across turns — memory recall, topic pivots, and mid-conversation error recovery. For single-turn RAG evaluation, `synthesizer.generate_goldens_from_docs()` without ConversationSimulator is sufficient.
+
+> **API stability note:** DeepEval's synthesizer and simulator APIs evolve rapidly. Check `deepeval.com/docs/conversation-simulator` and `deepeval.com/docs/synthesizer-introduction` for the latest method signatures before use.
 
 ---
 
@@ -550,4 +574,5 @@ The same LLM that generates the input also generates the expected behavior. If y
 - Faker library (structured fake data) — https://faker.readthedocs.io/
 - "WizardLM: Empowering Large Language Models to Follow Complex Instructions" — https://arxiv.org/abs/2304.12244
 - DeepEval documentation — https://docs.confident-ai.com/
-- DeepEval v3.x Synthesizer and ConversationSimulator guide — https://docs.confident-ai.com/docs/synthesizer-introduction
+- DeepEval Synthesizer guide — https://deepeval.com/docs/synthesizer-introduction
+- DeepEval ConversationSimulator guide — https://deepeval.com/docs/conversation-simulator

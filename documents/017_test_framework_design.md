@@ -240,7 +240,7 @@ from sentence_transformers import SentenceTransformer
 from src.clients.model_client import ModelClient
 from src.evaluators.embedding_evaluator import EmbeddingEvaluator
 from src.evaluators.llm_judge import LLMJudge
-from src.evaluators.nli_checker import NLIEvaluator
+from src.evaluators.nli_evaluator import NLIEvaluator
 from src.evaluators.pipeline import EvaluationPipeline
 from src.data.golden_case import load_dataset, GoldenCase
 

@@ -393,14 +393,14 @@ def evaluate_promotion_readiness(
     return {
         "stage": current_stage.name,
         "ready_to_promote": ready,
-        "blockers": [
+        "blockers": [b for b in [
             f"Need {current_stage.min_conversations_before_evaluate - canary_metrics['n_conversations']} more conversations"
             if canary_metrics["n_conversations"] < current_stage.min_conversations_before_evaluate else None,
             f"Pass rate {canary_metrics['pass_rate']:.1%} < {current_stage.quality_threshold:.1%}"
             if canary_metrics["pass_rate"] < current_stage.quality_threshold else None,
             f"P0 failures: {canary_metrics['p0_failures']} (max: {current_stage.p0_failure_tolerance})"
             if canary_metrics["p0_failures"] > current_stage.p0_failure_tolerance else None,
-        ],
+        ] if b is not None],
     }
 ```
 
@@ -443,7 +443,7 @@ def run_judge_calibration_check(
     Schedule this check whenever the judge model or prompt changes,
     and on a fixed calendar cadence (e.g. monthly).
     """
-    from scipy.stats import cohen_kappa_score
+    from sklearn.metrics import cohen_kappa_score
 
     human_labels = [int(r["human_overall_pass"]) for r in calibration_set]
     judge_labels = [

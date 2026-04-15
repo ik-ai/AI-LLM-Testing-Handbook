@@ -291,9 +291,8 @@ def analyze_sensitivity(
     }
     """
     results = []
-    from itertools import product as iterproduct
 
-    for combo in iterproduct(*variations.values()):
+    for combo in product(*variations.values()):
         variation_labels = dict(zip(variations.keys(), combo))
         run_scores = []
 
@@ -327,7 +326,7 @@ For straightforward prompt A/B comparison, `promptfoo` provides a CLI with a ric
 # configs/promptfoo_regression.py
 """Generate a promptfoo config from golden dataset for prompt regression testing."""
 import json
-import yaml
+import yaml  # pip install pyyaml
 
 def generate_promptfoo_config(
     dataset_path: str,

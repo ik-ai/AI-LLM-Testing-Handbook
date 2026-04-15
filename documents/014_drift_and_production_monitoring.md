@@ -184,14 +184,15 @@ def run_distribution_drift_report(
     )
 
     report = Report(metrics=[DataDriftPreset()])
-    my_eval = report.run(
+    # run() mutates the report in-place and returns None; results are read from the report object
+    report.run(
         reference_data=reference_df,
         current_data=current_df,
         data_definition=data_definition,
     )
-    my_eval.save_html(output_path)
+    report.save_html(output_path)
 
-    result_dict = my_eval.dict()
+    result_dict = report.as_dict()
     drifted_features = []
     for metric in result_dict.get("metrics", []):
         result = metric.get("result", {})

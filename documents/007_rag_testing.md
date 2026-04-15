@@ -323,34 +323,36 @@ def auto_label_relevance(query: str, doc_content: str, model: str = "gpt-4o-mini
 
 ```python
 # src/evaluators/rag_evaluator.py
-from ragas import evaluate
+# Requires ragas >= 0.4.0 (December 2025 reorganisation)
+from ragas import evaluate, EvaluationDataset
+from ragas.dataset_schema import SingleTurnSample
 from ragas.metrics import (
-    faithfulness,
-    answer_relevancy,
-    context_precision,
-    context_recall,
+    Faithfulness,
+    AnswerRelevancy,
+    ContextPrecision,
+    ContextRecall,
 )
-from datasets import Dataset
 import json
 
 def build_ragas_dataset(
     cases: list[dict],  # Each: {question, contexts: [str], answer, ground_truth}
-) -> Dataset:
-    return Dataset.from_list([
-        {
-            "question": c["question"],
-            "contexts": c["contexts"],       # List of retrieved passage strings
-            "answer": c["answer"],
-            "ground_truth": c.get("ground_truth", ""),
-        }
+) -> EvaluationDataset:
+    samples = [
+        SingleTurnSample(
+            user_input=c["question"],
+            retrieved_contexts=c["contexts"],  # List of retrieved passage strings
+            response=c["answer"],
+            reference=c.get("ground_truth", ""),
+        )
         for c in cases
-    ])
+    ]
+    return EvaluationDataset(samples=samples)
 
 def evaluate_rag_pipeline(cases: list[dict]) -> dict:
     dataset = build_ragas_dataset(cases)
     results = evaluate(
         dataset,
-        metrics=[faithfulness, answer_relevancy, context_precision, context_recall],
+        metrics=[Faithfulness(), AnswerRelevancy(), ContextPrecision(), ContextRecall()],
     )
     df = results.to_pandas()
 
@@ -649,9 +651,9 @@ def evaluate_reranker(
 
 ### ragas
 ```bash
-pip install ragas langchain-openai datasets
+pip install ragas langchain-openai
 ```
-Requires `OPENAI_API_KEY`. For custom LLM backends, set `ragas.llm` to your LiteLLM-wrapped model.
+Requires ragas >= 0.4.0 and `OPENAI_API_KEY`. The `datasets` package is no longer a required direct dependency — use `EvaluationDataset` / `SingleTurnSample` from `ragas` directly. For custom LLM backends, pass `llm=` to `evaluate()` using a `LangchainLLMWrapper`.
 
 **Package location (v0.4.x+):** RAGAS moved to the `vibrantlabsai` organization on PyPI and GitHub in December 2025. `pip install ragas` still resolves to the correct package. If you pin via a git URL, update from `explodinggradients/ragas` to `vibrantlabsai/ragas`. The new API uses `EvaluationDataset` and `SingleTurnSample`; dictionary-based datasets are deprecated.
 

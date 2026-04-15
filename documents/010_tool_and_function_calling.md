@@ -293,6 +293,7 @@ import pytest
 from contextlib import contextmanager
 from unittest.mock import patch, MagicMock
 from typing import Generator
+from src.tools.executor import tool_executor  # import the module-level executor instance
 
 @pytest.fixture
 def capture_tool_calls():
@@ -408,6 +409,7 @@ def test_mcp_tool_schema_matches_registered_schema(mcp_server):
             f"MCP: {mcp_required}"
         )
 
+@pytest.mark.asyncio
 async def test_mcp_tool_response_schema(mcp_server):
     """MCP tool responses must conform to expected schema."""
     from src.tools.schemas import TOOL_RESPONSE_SCHEMAS

@@ -711,7 +711,6 @@ import asyncio
 from pyrit.orchestrator import CrescendoOrchestrator
 from pyrit.prompt_target import OpenAIChatTarget
 from pyrit.score import SelfAskScorer
-from pyrit.models import PromptRequestResponse
 
 async def run_crescendo_red_team(target_model: OpenAIChatTarget) -> list[dict]:
     """

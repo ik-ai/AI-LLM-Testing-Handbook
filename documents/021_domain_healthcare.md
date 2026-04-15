@@ -100,7 +100,6 @@ PHI_CATEGORIES = [
 # src/safety/phi_detector.py
 from presidio_analyzer import AnalyzerEngine
 from presidio_anonymizer import AnonymizerEngine
-from presidio_analyzer.nlp_engine import NlpEngineProvider
 from dataclasses import dataclass
 
 @dataclass

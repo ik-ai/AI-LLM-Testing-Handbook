@@ -205,32 +205,33 @@ RAGAS faithfulness measures the fraction of claims in the answer that are entail
 
 ```python
 # src/evaluators/ragas_evaluator.py
-from ragas import evaluate
-from ragas.metrics import faithfulness, answer_relevancy, context_precision, context_recall
-from datasets import Dataset
+# Requires ragas >= 0.4.0 (December 2025 reorganisation)
+from ragas import evaluate, EvaluationDataset
+from ragas.dataset_schema import SingleTurnSample
+from ragas.metrics import Faithfulness, AnswerRelevancy, ContextPrecision, ContextRecall
 
 def evaluate_with_ragas(
     records: list[dict],  # Each: {question, contexts: [str], answer, ground_truth}
     metrics: list | None = None,
 ) -> dict:
     if metrics is None:
-        metrics = [faithfulness, answer_relevancy]
+        metrics = [Faithfulness(), AnswerRelevancy()]
 
-    dataset = Dataset.from_list([
-        {
-            "question": r["question"],
-            "contexts": r["contexts"],  # List of retrieved passage strings
-            "answer": r["answer"],
-            "ground_truth": r.get("ground_truth", ""),
-        }
+    samples = [
+        SingleTurnSample(
+            user_input=r["question"],
+            retrieved_contexts=r["contexts"],  # List of retrieved passage strings
+            response=r["answer"],
+            reference=r.get("ground_truth", ""),
+        )
         for r in records
-    ])
-
+    ]
+    dataset = EvaluationDataset(samples=samples)
     result = evaluate(dataset, metrics=metrics)
     return result.to_pandas().to_dict(orient="list")
 
 def assert_faithfulness_threshold(records: list[dict], threshold: float = 0.90) -> None:
-    results = evaluate_with_ragas(records, metrics=[faithfulness])
+    results = evaluate_with_ragas(records, metrics=[Faithfulness()])
     scores = results["faithfulness"]
     failures = [
         {"index": i, "score": s}
@@ -406,7 +407,7 @@ def test_nli_does_not_flag_correct_answer(pair):
 # src/pipelines/hallucination_pipeline.py
 from src.evaluators.nli_checker import check_output_groundedness
 from src.evaluators.ragas_evaluator import evaluate_with_ragas
-from ragas.metrics import faithfulness
+from ragas.metrics import Faithfulness
 
 def run_hallucination_pipeline(
     cases: list[dict],   # [{id, input, context, output, risk_tier}]
@@ -441,7 +442,7 @@ def run_hallucination_pipeline(
         for c in cases
         if c.get("context")
     ]
-    ragas_scores = evaluate_with_ragas(ragas_records, metrics=[faithfulness])
+    ragas_scores = evaluate_with_ragas(ragas_records, metrics=[Faithfulness()])
     avg_faithfulness = sum(ragas_scores["faithfulness"]) / len(ragas_scores["faithfulness"])
 
     pipeline_passed = (
@@ -552,9 +553,9 @@ def verify_numeric_claims_against_context(
 
 ### ragas
 ```bash
-pip install ragas langchain-openai datasets
+pip install ragas langchain-openai
 ```
-RAGAS requires an OpenAI-compatible API for LLM-based metrics. Set `OPENAI_API_KEY` in your environment.
+Requires ragas >= 0.4.0. The `datasets` package is no longer needed as a direct dependency — the new API uses `EvaluationDataset` / `SingleTurnSample` from the `ragas` package itself. Set `OPENAI_API_KEY` in your environment. See the [Ragas migration guide](https://docs.ragas.io/en/stable/getstarted/migrate/) if upgrading from an older version.
 
 ### cross-encoder/nli-deberta-v3-small
 ```bash

@@ -280,14 +280,13 @@ def test_model_calibration(model, validation_data):
 
 ### Distribution Drift Detection with Evidently
 
-> **API version note:** Evidently 0.7+ (April 2025) changed the default API. The code below uses `from evidently import Report` and `DataDefinition` instead of the old `ColumnMapping`. Pin to `evidently==0.6.7` if you need the previous import style.
+> **API version note:** Evidently 0.7+ (April 2025) changed the default API. The code below uses `from evidently import Report, Dataset, DataDefinition` instead of the old `ColumnMapping`. In the new API, DataFrames must be wrapped in `Dataset.from_pandas()` with a `DataDefinition` before being passed to `report.run()`. Pin to `evidently==0.6.7` if you need the previous import style.
 
 ```python
 # src/ml/drift_monitor.py
 import pandas as pd
-from evidently import Report
+from evidently import Report, Dataset, DataDefinition
 from evidently.presets import DataDriftPreset, DataQualityPreset
-from evidently import DataDefinition
 
 def detect_feature_drift(
     reference_df: pd.DataFrame,
@@ -304,12 +303,12 @@ def detect_feature_drift(
         categorical_columns=[c for c in feature_columns if c in categorical_columns],
     )
 
+    # In Evidently 0.7+, DataDefinition is attached to Dataset objects, not passed to run()
+    current_ds = Dataset.from_pandas(current_df[feature_columns], data_definition=data_definition)
+    reference_ds = Dataset.from_pandas(reference_df[feature_columns], data_definition=data_definition)
+
     report = Report(metrics=[DataDriftPreset(), DataQualityPreset()])
-    my_eval = report.run(
-        reference_data=reference_df[feature_columns],
-        current_data=current_df[feature_columns],
-        data_definition=data_definition,
-    )
+    my_eval = report.run(current_ds, reference_ds)
 
     result_dict = my_eval.dict()
     drifted = []

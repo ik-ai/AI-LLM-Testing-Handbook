@@ -735,6 +735,8 @@ def check_pairwise_scalar_consistency(
     For each pair (A, B): compare the pairwise winner to the pointwise score ordering.
     Flag cases where they disagree.
     """
+    from src.evaluators.pairwise_judge import pairwise_compare  # runs both orderings internally
+
     inconsistencies = []
     total = len(answer_pairs)
 
@@ -746,10 +748,9 @@ def check_pairwise_scalar_consistency(
         score_b = judge.score(q, ctx, pair["answer_b"])
         pointwise_winner = "A" if score_a["accuracy"] > score_b["accuracy"] else "B"
 
-        # Pairwise comparison (run both orderings, take majority)
-        pairwise_ab = judge.compare(q, ctx, pair["answer_a"], pair["answer_b"])
-        pairwise_ba = judge.compare(q, ctx, pair["answer_b"], pair["answer_a"])
-        pairwise_winner = pairwise_ab["winner"] if pairwise_ab["winner"] == pairwise_ba["winner"] else "tie"
+        # Pairwise comparison — pairwise_compare runs both orderings and returns a de-biased winner
+        pairwise_result = pairwise_compare(q, ctx, pair["answer_a"], pair["answer_b"], model=judge.model)
+        pairwise_winner = pairwise_result["winner"]
 
         if pairwise_winner != "tie" and pairwise_winner != pointwise_winner:
             inconsistencies.append({

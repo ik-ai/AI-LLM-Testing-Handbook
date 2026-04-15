@@ -244,8 +244,9 @@ def compare_pass_rates(
     alpha: float = 0.05,
 ) -> dict:
     """
-    McNemar's test for comparing pass/fail rates on matched pairs.
-    Use when you have binary pass/fail outcomes (not continuous scores).
+    Chi-squared test for comparing pass/fail rates from two independent groups.
+    Use when you have aggregate binary outcomes (not paired per-case results).
+    For paired per-case comparisons, use McNemar's test instead.
     """
     rate_a = n_pass_a / n_total_a
     rate_b = n_pass_b / n_total_b
@@ -324,6 +325,7 @@ def print_sample_size_table(baseline_rate: float = 0.90) -> None:
 # src/stats/stratified_evaluation.py
 from collections import defaultdict
 import numpy as np
+from src.stats.confidence_intervals import proportion_confidence_interval
 
 def stratified_report(
     results: list[dict],  # Each: {case_id, pass, score, intent, risk_tier, ...}
@@ -457,8 +459,8 @@ A pass rate drop from 92% to 90% on 50 cases is not statistically significant (t
 
 ### Pitfall 3: Using the Wrong Test
 Wilcoxon signed-rank: for continuous scores on paired (same-case) comparisons.
-McNemar's: for binary pass/fail on paired comparisons.
-Chi-squared: for binary outcomes on unpaired (independent) groups.
+McNemar's: for binary pass/fail on **paired** comparisons (you have case-level outcomes for both versions — a 2×2 table of pass/pass, pass/fail, fail/pass, fail/fail).
+Chi-squared (`chi2_contingency`): for binary outcomes on **unpaired** (independent) groups — you only have aggregate counts, not per-case pairs.
 Kruskal-Wallis: for comparing more than 2 groups on continuous scores.
 Using the wrong test produces wrong p-values.
 
