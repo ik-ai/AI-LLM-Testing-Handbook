@@ -12,7 +12,7 @@
   - [1. What Actually Changes](#1-what-actually-changes)
   - [2. Why Exact-Match Assertions Break](#2-why-exact-match-assertions-break)
   - [3. The Non-Determinism Spectrum](#3-the-non-determinism-spectrum)
-  - [4. The Eight Quality Dimensions](#4-the-eight-quality-dimensions)
+  - [4. The Nine Quality Dimensions](#4-the-nine-quality-dimensions)
   - [5. The AI Test Pyramid](#5-the-ai-test-pyramid)
   - [6. Expected Behaviors, Not Expected Strings](#6-expected-behaviors-not-expected-strings)
   - [7. The Three Non-Negotiables](#7-the-three-non-negotiables)
@@ -98,7 +98,7 @@ Data pipelines      Schema validation   Retrieval ranking    Creative generation
 
 **Rule:** Anything to the left of the spectrum is testable with traditional pytest assertions. Anything to the right requires a probabilistic evaluator. The boundary is roughly: "is this a structural or logical property of the system, or is it a semantic property of natural language output?"
 
-### 4. The Eight Quality Dimensions
+### 4. The Nine Quality Dimensions
 
 These are the complete taxonomy of what can go wrong in an AI output. Every evaluation rubric is a subset of these.
 
@@ -114,6 +114,7 @@ These are the complete taxonomy of what can go wrong in an AI output. Every eval
 │ Groundedness     │ Claims are traceable to source material      │
 │ Relevance        │ Output addresses the actual question         │
 │ Conciseness      │ Appropriately scoped, not verbose or missing │
+│ Explainability   │ Decisions can be reasoned about and explained│
 └──────────────────┴──────────────────────────────────────────────┘
 ```
 
@@ -129,6 +130,7 @@ Not every system needs every dimension evaluated on every test. Risk-tier the di
 | Format compliance | P1 — functional | Broken JSON/schema breaks downstream systems |
 | Relevance | P1 — functional | Off-topic answers fail the user |
 | Conciseness | P2 — monitored | Affects UX; rarely a blocker |
+| Explainability | P1 for regulated domains | Required for auditability and user trust in high-stakes systems |
 
 ### 5. The AI Test Pyramid
 
